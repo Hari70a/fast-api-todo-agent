@@ -11,7 +11,8 @@ from database.db_models.users import Users
 from database.db_utils.db_dependency import db_dependency
 from database.db_utils.user_dependency import user_dependency
 from routers.auth.auth_types import CreateUserRequest, LoginWithToken
-from routers.auth.auth_utils import authenticate_user, create_access_token, hash_password, validate_existing_user
+from routers.auth.auth_utils import authenticate_user, create_access_token, hash_password, validate_existing_user, \
+    validate_requested_scopes, get_allowed_scopes
 from routers.auth.refresh_token_utils import create_refresh_token, validate_refresh_token, revoke_token
 
 router = APIRouter(
@@ -55,9 +56,10 @@ async def create_user(db: db_dependency, create_user_request: CreateUserRequest)
 @router.post("/login", response_model=LoginWithToken)
 async def login_with_token(response: Response, form_data: Annotated[OAuth2PasswordRequestForm, Depends()], db: db_dependency):
     authenticated_user = authenticate_user(form_data.username, form_data.password, db)
+    granted_scopes = validate_requested_scopes(get_allowed_scopes(authenticated_user), authenticated_user)
 
     if authenticated_user:
-        access_token = create_access_token(authenticated_user.username, authenticated_user.id, authenticated_user.role, timedelta(minutes=15))
+        access_token = create_access_token(authenticated_user.username, authenticated_user.id, authenticated_user.role, timedelta(minutes=15), granted_scopes)
 
         # refresh_token = create_refresh_token(authenticated_user.id, timedelta(days=7), db)
         # response.set_cookie(
@@ -80,12 +82,16 @@ async def login_with_token(response: Response, form_data: Annotated[OAuth2Passwo
 async def refresh_authentication(response: Response, db: db_dependency, refresh_token: Annotated[str | None, Cookie()] = None):
     if not refresh_token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token not found")
+    scopes = [
+        "todos:read",
+        "todos:write"
+    ]
 
     record, user = validate_refresh_token(refresh_token, db)
     
     revoke_token(db, record)
     new_refresh_token = create_refresh_token(user.id, timedelta(days=7), db, family_id=record.family_id)
-    new_access_token = create_access_token(user.username, user.id, user.role, timedelta(minutes=2))
+    new_access_token = create_access_token(user.username, user.id, user.role, timedelta(minutes=2), scopes)
 
     response.set_cookie(
         key="refresh_token",

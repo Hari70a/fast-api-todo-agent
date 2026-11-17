@@ -9,8 +9,8 @@ import jwt
 from dotenv import load_dotenv
 from fastapi import HTTPException
 from fastapi.params import Depends
-from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError
+from fastapi.security import OAuth2PasswordBearer, SecurityScopes
+from jose import JWTError, jwt
 from sqlalchemy import or_
 from starlette import status
 
@@ -21,7 +21,28 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 SECRET_KEY = getenv("BASE64_SECRET_KEY")
 ALGORITHM = "HS256"
 
-oauth2bearer = OAuth2PasswordBearer(tokenUrl="/auth/login")
+oauth2bearer = OAuth2PasswordBearer(
+    tokenUrl="/auth/login",
+    scopes={
+        "todos:read": "Read todos",
+        "todos:write": "Create and modify todos",
+        "profile:read": "Read user profile",
+    }
+)
+
+ROLE_SCOPES = {
+    "user": [
+        "todos:read",
+        "todos:write",
+        "profile:read",
+    ],
+    "admin": [
+        "todos:read",
+        "todos:write",
+        "profile:read",
+        "admin",
+    ],
+}
 
 def _password_digest(password: str) -> bytes:
     return hashlib.sha256(password.encode("utf-8")).digest()
@@ -45,8 +66,14 @@ def authenticate_user(username: str, password: str, db):
     return user
 
 
-def create_access_token(username: str, user_id: str, user_role: str, expires_delta: timedelta):
-    encode = { "sub":  username, "id": user_id, "role": user_role, "token_type": "access" }
+def create_access_token(username: str, user_id: str, user_role: str, expires_delta: timedelta, scopes: list[str]):
+    encode = {
+        "sub":  username,
+        "id": user_id,
+        "role": user_role,
+        "token_type": "access",
+        "scopes": scopes,
+    }
     update_time= datetime.now(timezone.utc) + expires_delta
 
     encode.update({"exp": update_time})
@@ -55,7 +82,7 @@ def create_access_token(username: str, user_id: str, user_role: str, expires_del
     return token
 
 
-def get_current_user(token: Annotated[str, Depends(oauth2bearer)]):
+def get_current_user(token: Annotated[str, Depends(oauth2bearer)], security_scopes: SecurityScopes):
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
 
@@ -63,15 +90,26 @@ def get_current_user(token: Annotated[str, Depends(oauth2bearer)]):
         user_id = payload.get("id")
         user_role = payload.get("role")
         token_type = payload.get("token_type")
+        token_scopes = payload.get("scopes", [])
 
         if user_name is None or user_id is None or token_type != "access":
             raise HTTPException(status_code= status.HTTP_401_UNAUTHORIZED, detail ="Could not authenticate the user")
+
+        for required_scope in security_scopes.scopes:
+            print(required_scope, token_scopes, "security & token scopes ######")
+
+            if required_scope not in token_scopes:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"Missing scope: {required_scope}"
+                )
 
         return {
             "id": user_id,
             "user_name": user_name,
             "user_role": user_role,
-            "token_type": token_type
+            "token_type": token_type,
+            "token_scopes": token_scopes
         }
 
     except JWTError:
@@ -113,3 +151,28 @@ def validate_existing_user(db, request: CreateUserRequest):
             Users.email == request.email
         )
     ).first()
+
+
+def get_allowed_scopes(user) -> list:
+    return ROLE_SCOPES.get(user.role, [])
+
+
+def validate_requested_scopes(
+    requested_scopes: list[str],
+    user
+) -> list:
+    allowed_scopes = get_allowed_scopes(user)
+
+    invalid_scopes = [
+        scope
+        for scope in requested_scopes
+        if scope not in allowed_scopes
+    ]
+
+    if invalid_scopes:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Not allowed scopes: {invalid_scopes}"
+        )
+
+    return requested_scopes

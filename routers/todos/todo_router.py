@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from starlette import status
 
 from database.db_models.todos import Todos
-from database.db_utils.user_dependency import user_dependency
+from database.db_utils.user_dependency import todo_read_dependency, todo_write_dependency
 from database.db_utils.db_dependency import db_dependency
 
 
@@ -29,7 +29,7 @@ class UpdateTodoRequest(BaseModel):
 
 
 @router.get("/", status_code=status.HTTP_200_OK)
-async def get_todos(user: user_dependency, db: db_dependency):
+async def get_todos(user: todo_read_dependency, db: db_dependency):
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication Failed")
 
@@ -37,7 +37,7 @@ async def get_todos(user: user_dependency, db: db_dependency):
 
 
 @router.post("/create-todo", status_code=status.HTTP_201_CREATED)
-async def add_new_todo(user: user_dependency, db: db_dependency, create_todo_request: CreateTodoRequest):
+async def add_new_todo(user: todo_write_dependency, db: db_dependency, create_todo_request: CreateTodoRequest):
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication Failed")
     # Approach 1: Using direct mapping of pydantic objects
@@ -57,7 +57,7 @@ async def add_new_todo(user: user_dependency, db: db_dependency, create_todo_req
 
 
 @router.put("/{todo_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def update_todo(user: user_dependency, db: db_dependency, update_todo_request: UpdateTodoRequest, todo_id: int):
+async def update_todo(user: todo_write_dependency, db: db_dependency, update_todo_request: UpdateTodoRequest, todo_id: int):
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication Failed")
     todo_to_update = db.query(Todos).filter(Todos.id == todo_id, Todos.owner_id == user["id"]).first()
@@ -86,7 +86,7 @@ async def update_todo(user: user_dependency, db: db_dependency, update_todo_requ
 
 
 @router.delete("/{todo_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_todo(user: user_dependency, db: db_dependency, todo_id: int):
+async def delete_todo(user: todo_write_dependency, db: db_dependency, todo_id: int):
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication Failed")
     todo_to_delete = db.query(Todos).filter(Todos.id == todo_id, Todos.owner_id == user["id"]).first()

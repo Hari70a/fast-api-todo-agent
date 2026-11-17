@@ -17,6 +17,8 @@ def get_all_todos(token: str):
         error = response.json()["detail"]
         if response.status_code == status.HTTP_401_UNAUTHORIZED:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=error)
+        elif response.status_code == status.HTTP_403_FORBIDDEN:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=error)
 
 
 def add_todo(token: str, new_task_data):
@@ -40,6 +42,8 @@ def add_todo(token: str, new_task_data):
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=error)
         elif response.status_code == status.HTTP_401_UNAUTHORIZED:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=detail)
+        elif response.status_code == status.HTTP_403_FORBIDDEN:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
         else:
             raise
 
@@ -69,6 +73,8 @@ def update_todo(token: str, update_task_data):
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=error)
         elif response.status_code == status.HTTP_401_UNAUTHORIZED:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=detail)
+        elif response.status_code == status.HTTP_403_FORBIDDEN:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
         else:
             raise
 
@@ -90,6 +96,8 @@ def delete_todo(token: str, todo_id: str):
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=error)
         elif response.status_code == status.HTTP_401_UNAUTHORIZED:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=error)
+        elif response.status_code == status.HTTP_403_FORBIDDEN:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=error)
         else:
             raise
 
