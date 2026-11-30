@@ -1,6 +1,8 @@
 import time
 
 from fastapi import FastAPI, Request
+from slowapi.util import get_remote_address
+
 # from fastapi.exceptions import RequestValidationError
 # from starlette.responses import JSONResponse
 
@@ -61,6 +63,31 @@ async def measure_request_time(request: Request, call_next):
 #             "errors": exc.errors()
 #         }
 #     )
+
+
+@app.middleware("http")
+async def add_rate_limit_header(request: Request, call_next):
+    response = await call_next(request)
+
+    if request.url.path.startswith("/todos") or request.url.path.endswith("/user-profile"):
+        rate_limit_key = getattr(
+            request.state,
+            "rate_limit_key",
+            None
+        )
+        if rate_limit_key:
+            response.headers["X-rate-limit-key"] = request.state.rate_limit_key
+
+    elif request.url.path.startswith("/auth"):
+        client_ip = get_remote_address(request)
+
+        if client_ip:
+            response.headers["X-rate-limit-key"] = f"ip:{client_ip}"
+
+
+    return response
+
+
 
 @app.get("/healthy")
 def health_check():

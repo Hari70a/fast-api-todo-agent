@@ -93,8 +93,9 @@ def get_current_user(request: Request, token: Annotated[str, Depends(oauth2beare
         token_type = payload.get("token_type")
         token_scopes = payload.get("scopes", [])
 
-        # Store authenticated user ID in the request
+        # Store authenticated user ID & rate limit key in the request
         request.state.user_id = user_id
+        request.state.rate_limit_key = get_rate_limit_key(request)
 
         if user_name is None or user_id is None or token_type != "access":
             raise HTTPException(status_code= status.HTTP_401_UNAUTHORIZED, detail ="Could not authenticate the user")
@@ -193,3 +194,10 @@ def get_user_identifier(request: Request):
     print(f"Rate limit key: {key}")
 
     return key
+
+
+def get_rate_limit_key(request: Request):
+    key = get_user_identifier(request)
+    identifier = key.split(":")[0]
+
+    return identifier
