@@ -31,7 +31,7 @@ class UpdateTodoRequest(BaseModel):
 
 
 @router.get("/", status_code=status.HTTP_200_OK)
-@limiter.limit("4/minute")
+@limiter.limit("100/minute")
 async def get_todos(request: Request, response: Response, user: todo_read_dependency, db: db_dependency):
     print(request, response, 'request: Request')
     if user is None:
