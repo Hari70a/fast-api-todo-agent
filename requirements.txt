@@ -18,3 +18,5 @@ requests
 mem0ai
 numpy
 pgvector
+redis==8.1.0
+slowapi==0.1.10

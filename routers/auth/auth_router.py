@@ -1,12 +1,11 @@
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, Response
+from fastapi import APIRouter, Cookie, Depends, Response, Request, status, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, ConfigDict
-from starlette import status
-from starlette.exceptions import HTTPException
 
+from core.limiter import limiter
 from database.db_models.users import Users
 from database.db_utils.db_dependency import db_dependency
 from database.db_utils.user_dependency import user_dependency
@@ -31,7 +30,9 @@ class UserProfileResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True) # "This Pydantic model is allowed to be created from objects by reading their attributes."ˀ
 
 @router.post("/sign-up", status_code=status.HTTP_201_CREATED)
-async def create_user(db: db_dependency, create_user_request: CreateUserRequest):
+@limiter.limit("3/minute")
+async def create_user(request: Request, db: db_dependency, create_user_request: CreateUserRequest):
+    print(request, "request: Request")
     existing_user = validate_existing_user(db, create_user_request)
 
     if existing_user:
@@ -54,7 +55,9 @@ async def create_user(db: db_dependency, create_user_request: CreateUserRequest)
     db.commit()
 
 @router.post("/login", response_model=LoginWithToken)
-async def login_with_token(response: Response, form_data: Annotated[OAuth2PasswordRequestForm, Depends()], db: db_dependency):
+@limiter.limit("5/minute")
+async def login_with_token(request: Request, response: Response, form_data: Annotated[OAuth2PasswordRequestForm, Depends()], db: db_dependency):
+    print(request, response, "request: Request")
     authenticated_user = authenticate_user(form_data.username, form_data.password, db)
     granted_scopes = validate_requested_scopes(get_allowed_scopes(authenticated_user), authenticated_user)
 
@@ -108,5 +111,7 @@ async def refresh_authentication(response: Response, db: db_dependency, refresh_
     }
 
 @router.get("/user-profile", status_code=status.HTTP_200_OK, response_model=UserProfileResponse)
-async def get_user_profile(db: db_dependency, user: user_dependency):
+@limiter.limit("60/minute")
+async def get_user_profile(request: Request, response: Response,  db: db_dependency, user: user_dependency):
+    print(request,response, "request: Request")
     return db.query(Users).filter(Users.id == user["id"]).first()

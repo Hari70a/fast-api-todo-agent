@@ -7,10 +7,11 @@ from typing import Annotated
 import bcrypt
 import jwt
 from dotenv import load_dotenv
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from fastapi.params import Depends
 from fastapi.security import OAuth2PasswordBearer, SecurityScopes
 from jose import JWTError, jwt
+from slowapi.util import get_remote_address
 from sqlalchemy import or_
 from starlette import status
 
@@ -176,3 +177,12 @@ def validate_requested_scopes(
         )
 
     return requested_scopes
+
+
+def get_user_identifier(request: Request):
+    user_id = getattr(request.state, "user_id", None)
+
+    if user_id:
+        return f"user:{user_id}"
+
+    return get_remote_address(request)
