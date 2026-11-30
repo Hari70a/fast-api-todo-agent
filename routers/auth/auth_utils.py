@@ -83,7 +83,7 @@ def create_access_token(username: str, user_id: str, user_role: str, expires_del
     return token
 
 
-def get_current_user(token: Annotated[str, Depends(oauth2bearer)], security_scopes: SecurityScopes):
+def get_current_user(request: Request, token: Annotated[str, Depends(oauth2bearer)], security_scopes: SecurityScopes):
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
 
@@ -92,6 +92,9 @@ def get_current_user(token: Annotated[str, Depends(oauth2bearer)], security_scop
         user_role = payload.get("role")
         token_type = payload.get("token_type")
         token_scopes = payload.get("scopes", [])
+
+        # Store authenticated user ID in the request
+        request.state.user_id = user_id
 
         if user_name is None or user_id is None or token_type != "access":
             raise HTTPException(status_code= status.HTTP_401_UNAUTHORIZED, detail ="Could not authenticate the user")
