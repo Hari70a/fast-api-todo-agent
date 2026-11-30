@@ -183,6 +183,10 @@ def get_user_identifier(request: Request):
     user_id = getattr(request.state, "user_id", None)
 
     if user_id:
-        return f"user:{user_id}"
+        key = f"user:{user_id}"
+    else:
+        key = f"ip:{get_remote_address(request)}"
 
-    return get_remote_address(request)
+    print(f"Rate limit key: {key}")
+
+    return key
