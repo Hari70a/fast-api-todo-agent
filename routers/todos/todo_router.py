@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from starlette import status
+from starlette.responses import Response
 
 from core.limiter import limiter
 from database.db_models.todos import Todos
@@ -31,8 +32,8 @@ class UpdateTodoRequest(BaseModel):
 
 @router.get("/", status_code=status.HTTP_200_OK)
 @limiter.limit("4/minute")
-async def get_todos(request: Request, user: todo_read_dependency, db: db_dependency):
-    print(request, 'request: Request')
+async def get_todos(request: Request, response: Response, user: todo_read_dependency, db: db_dependency):
+    print(request, response, 'request: Request')
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication Failed")
 
@@ -41,8 +42,8 @@ async def get_todos(request: Request, user: todo_read_dependency, db: db_depende
 
 @router.post("/create-todo", status_code=status.HTTP_201_CREATED)
 @limiter.limit("30/minute")
-async def add_new_todo(request: Request, user: todo_write_dependency, db: db_dependency, create_todo_request: CreateTodoRequest):
-    print(request, 'request: Request')
+async def add_new_todo(request: Request, response: Response, user: todo_write_dependency, db: db_dependency, create_todo_request: CreateTodoRequest):
+    print(request, response, 'request: Request')
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication Failed")
     # Approach 1: Using direct mapping of pydantic objects
@@ -63,8 +64,8 @@ async def add_new_todo(request: Request, user: todo_write_dependency, db: db_dep
 
 @router.put("/{todo_id}", status_code=status.HTTP_204_NO_CONTENT)
 @limiter.limit("30/minute")
-async def update_todo(request: Request, user: todo_write_dependency, db: db_dependency, update_todo_request: UpdateTodoRequest, todo_id: int):
-    print(request, 'request: Request')
+async def update_todo(request: Request, response: Response,  user: todo_write_dependency, db: db_dependency, update_todo_request: UpdateTodoRequest, todo_id: int):
+    print(request, response, 'request: Request')
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication Failed")
     todo_to_update = db.query(Todos).filter(Todos.id == todo_id, Todos.owner_id == user["id"]).first()
@@ -94,8 +95,8 @@ async def update_todo(request: Request, user: todo_write_dependency, db: db_depe
 
 @router.delete("/{todo_id}", status_code=status.HTTP_204_NO_CONTENT)
 @limiter.limit("15/minute")
-async def delete_todo(request: Request, user: todo_write_dependency, db: db_dependency, todo_id: int):
-    print(request, "request: Request")
+async def delete_todo(request: Request, response: Response, user: todo_write_dependency, db: db_dependency, todo_id: int):
+    print(request, response, "request: Request")
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication Failed")
     todo_to_delete = db.query(Todos).filter(Todos.id == todo_id, Todos.owner_id == user["id"]).first()
