@@ -9,7 +9,7 @@ from core.limiter import limiter
 from database.db_models.todos import Todos
 from database.db_utils.user_dependency import todo_read_dependency, todo_write_dependency
 from database.db_utils.db_dependency import db_dependency
-
+from routers.auth.auth_utils import get_user_identifier
 
 router = APIRouter(
     prefix="/todos",
@@ -31,7 +31,7 @@ class UpdateTodoRequest(BaseModel):
 
 
 @router.get("/", status_code=status.HTTP_200_OK)
-@limiter.limit("100/minute")
+@limiter.limit("10/minute", key_func=get_user_identifier)
 async def get_todos(request: Request, response: Response, user: todo_read_dependency, db: db_dependency):
     print(request, response, 'request: Request')
     if user is None:
@@ -41,7 +41,7 @@ async def get_todos(request: Request, response: Response, user: todo_read_depend
 
 
 @router.post("/create-todo", status_code=status.HTTP_201_CREATED)
-@limiter.limit("30/minute")
+@limiter.limit("30/minute", key_func=get_user_identifier)
 async def add_new_todo(request: Request, response: Response, user: todo_write_dependency, db: db_dependency, create_todo_request: CreateTodoRequest):
     print(request, response, 'request: Request')
     if user is None:
@@ -63,7 +63,7 @@ async def add_new_todo(request: Request, response: Response, user: todo_write_de
 
 
 @router.put("/{todo_id}", status_code=status.HTTP_204_NO_CONTENT)
-@limiter.limit("30/minute")
+@limiter.limit("30/minute", key_func=get_user_identifier)
 async def update_todo(request: Request, response: Response,  user: todo_write_dependency, db: db_dependency, update_todo_request: UpdateTodoRequest, todo_id: int):
     print(request, response, 'request: Request')
     if user is None:
@@ -94,7 +94,7 @@ async def update_todo(request: Request, response: Response,  user: todo_write_de
 
 
 @router.delete("/{todo_id}", status_code=status.HTTP_204_NO_CONTENT)
-@limiter.limit("15/minute")
+@limiter.limit("15/minute", key_func=get_user_identifier)
 async def delete_todo(request: Request, response: Response, user: todo_write_dependency, db: db_dependency, todo_id: int):
     print(request, response, "request: Request")
     if user is None:
