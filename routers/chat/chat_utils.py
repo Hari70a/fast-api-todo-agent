@@ -18,7 +18,7 @@ from utils.tool_mapper import create_tool_mapper
 available_models = [
     model.name
     for model in client.models.list()
-    if "generateContent" in model.supported_actions and model
+    if model and model.supported_actions and "generateContent" in model.supported_actions
 ]
 
 print(available_models,"available models")
@@ -124,20 +124,20 @@ def generate_content(
         )
 
         # 7. Extract durable user facts and save them
-        try:
-            process_memory(
-                db=db,
-                client=client,
-                model=MODEL,
-                user_id=user_id,
-                user_message=question,
-            )
-
-        except Exception as exc:
-            # Memory failure should not fail the chat response.
-            print(
-                f"Memory extraction failed: {exc}"
-            )
+        # try:
+        #     process_memory(
+        #         db=db,
+        #         client=client,
+        #         model=MODEL,
+        #         user_id=user_id,
+        #         user_message=question,
+        #     )
+        #
+        # except Exception as exc:
+        #     # Memory failure should not fail the chat response.
+        #     print(
+        #         f"Memory extraction failed: {exc}"
+        #     )
 
         return GenerateContentResponse(
             answer=response.text or "",

@@ -1,11 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from starlette import status
 
 from database.db_utils.db_dependency import db_dependency
+from database.db_utils.process_memory_in_bg import process_memory_in_background
 from database.db_utils.user_dependency import user_dependency
 from routers.auth.auth_utils import oauth2bearer
 from routers.chat.chat_utils import generate_content, generate_content_stream
@@ -22,6 +23,7 @@ class StreamChatRequest(BaseModel):
 @router.get("/")
 def ask_questions(
     user: user_dependency,
+    background_tasks: BackgroundTasks,
     db: db_dependency,
     token: Annotated[str, Depends(oauth2bearer)],
     question: str,
@@ -31,6 +33,12 @@ def ask_questions(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Couldn't authenticate the userˀ")
 
     response = generate_content(question, token, user["id"], db, chat_id)
+
+    background_tasks.add_task(
+        process_memory_in_background,
+        user["id"],
+        question,
+    )
     # try:
     #     response = generate_content(question, token, user["id"], chat_id)
     # except ValueError:
